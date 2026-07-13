@@ -1,0 +1,35 @@
+import { Annotation } from "@langchain/langgraph";
+
+import type {
+  CandidateProfile,
+  InterviewQuestion,
+  JobProfile,
+  RequirementMatch,
+  ResumeRewrite,
+} from "../domain/schemas.js";
+import type { ScoreBreakdown } from "../domain/score.js";
+
+export type ReportStatus = "idle" | "running" | "complete";
+
+export const CareerState = Annotation.Root({
+  resumeText: Annotation<string>,
+  jobDescription: Annotation<string>,
+  jobProfile: Annotation<JobProfile | undefined>,
+  candidateProfile: Annotation<CandidateProfile | undefined>,
+  requirementMatches: Annotation<RequirementMatch[] | undefined>,
+  scoreBreakdown: Annotation<ScoreBreakdown | undefined>,
+  resumeRewrites: Annotation<ResumeRewrite[] | undefined>,
+  interviewQuestions: Annotation<InterviewQuestion[] | undefined>,
+  reportSummary: Annotation<string | undefined>,
+  reportStatus: Annotation<ReportStatus>({
+    reducer: (_, update) => update,
+    default: () => "idle",
+  }),
+  completedNodes: Annotation<string[]>({
+    reducer: (current, update) => [...current, ...update],
+    default: () => [],
+  }),
+});
+
+export type CareerStateType = typeof CareerState.State;
+export type CareerStateUpdate = typeof CareerState.Update;
