@@ -74,6 +74,9 @@ export type CareerState = CareerInput & {
   resumeRewrites?: ResumeRewrite[];
   interviewQuestions?: InterviewQuestion[];
   reportSummary?: string;
+  followupQuestion?: string;
+  followupAnswer?: string;
+  followupHistory: { question: string; answer: string }[];
   reportStatus: ReportStatus;
   completedNodes: string[];
   nodeErrors: Record<string, string>;

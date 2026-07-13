@@ -37,3 +37,11 @@ export function interviewKitPrompt(
 ): string {
   return `${JSON_RULE}\n生成恰好 6 道定制面试题，覆盖优势验证、能力缺口和项目深挖。每题包含 focus、至少 3 个回答框架要点和可用 evidenceIds。\n\n岗位画像：\n${JSON.stringify(jobProfile)}\n\n候选人证据：\n${JSON.stringify(candidateProfile)}\n\n匹配结果：\n${JSON.stringify(matches)}`;
 }
+
+export function followupPrompt(
+  reportContext: unknown,
+  question: string,
+  history: unknown[],
+): string {
+  return `${JSON_RULE}\n你是求职辅导助手。只基于当前分析报告回答用户追问；如果报告没有相关证据，要明确说明缺少依据。返回 {"answer":"..."}。\n\n当前报告：\n${JSON.stringify(reportContext)}\n\n历史追问：\n${JSON.stringify(history)}\n\n本次问题：\n${question}`;
+}

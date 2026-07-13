@@ -50,7 +50,13 @@ export function createCareerNodes(services: CareerAnalysisServices) {
         completedNodes: null,
         nodeErrors: null,
         reportStatus: "idle",
+        followupQuestion: null,
+        followupAnswer: null,
+        followupHistory: null,
       };
+    },
+    resetFollowup(): CareerStateUpdate {
+      return { nodeErrors: null, followupAnswer: null };
     },
     validateInput(state: CareerStateType): Promise<CareerStateUpdate> {
       return captureFailure("validate_input", () => {
@@ -143,6 +149,45 @@ export function createCareerNodes(services: CareerAnalysisServices) {
           reportSummary: `${jobProfile.title} 综合匹配度 ${score.total} 分，报告已生成。`,
           reportStatus: "complete",
           completedNodes: ["finalize_report"],
+        };
+      });
+    },
+    async answerFollowup(state: CareerStateType): Promise<CareerStateUpdate> {
+      return captureFailure("followup_assistant", async () => {
+        const question = state.followupQuestion?.trim();
+        if (!question) throw new Error("Missing follow-up question");
+        const answer = await services.answerFollowup(
+          {
+            jobProfile: requireValue(state.jobProfile, "jobProfile"),
+            candidateProfile: requireValue(
+              state.candidateProfile,
+              "candidateProfile",
+            ),
+            requirementMatches: requireValue(
+              state.requirementMatches,
+              "requirementMatches",
+            ),
+            scoreBreakdown: requireValue(
+              state.scoreBreakdown,
+              "scoreBreakdown",
+            ),
+            resumeRewrites: requireValue(
+              state.resumeRewrites,
+              "resumeRewrites",
+            ),
+            interviewQuestions: requireValue(
+              state.interviewQuestions,
+              "interviewQuestions",
+            ),
+            reportSummary: requireValue(state.reportSummary, "reportSummary"),
+          },
+          question,
+          state.followupHistory,
+        );
+        return {
+          followupAnswer: answer,
+          followupHistory: [{ question, answer }],
+          completedNodes: ["followup_assistant"],
         };
       });
     },

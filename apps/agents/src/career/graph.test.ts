@@ -112,6 +112,10 @@ function createServices(trace: string[]): CareerAnalysisServices {
       trace.push("interview:end");
       return questions;
     },
+    async answerFollowup(_context, question) {
+      trace.push("followup");
+      return `基于当前报告回答：${question}`;
+    },
   };
 }
 
@@ -205,4 +209,47 @@ test("Career graph clears prior errors and progress before a successful retry", 
   assert.equal(retried.reportStatus, "complete");
   assert.deepEqual(retried.nodeErrors, {});
   assert.equal(retried.completedNodes.length, 8);
+});
+
+test("Career graph answers a follow-up from the completed report state", async () => {
+  const trace: string[] = [];
+  const graph = createCareerGraph(createServices(trace));
+  const report = await graph.invoke({ resumeText, jobDescription });
+  trace.length = 0;
+
+  const followedUp = await graph.invoke({
+    ...report,
+    followupQuestion: "如何回答 LangGraph 项目难点？",
+  });
+
+  assert.deepEqual(trace, ["followup"]);
+  assert.match(followedUp.followupAnswer ?? "", /LangGraph 项目难点/);
+  assert.deepEqual(followedUp.followupHistory, [
+    {
+      question: "如何回答 LangGraph 项目难点？",
+      answer: "基于当前报告回答：如何回答 LangGraph 项目难点？",
+    },
+  ]);
+  assert.equal(followedUp.reportStatus, "complete");
+});
+
+test("Career graph clears a failed follow-up before retrying it", async () => {
+  const services = createServices([]);
+  let attempts = 0;
+  services.answerFollowup = async () => {
+    attempts += 1;
+    if (attempts === 1) throw new Error("temporary failure");
+    return "重试成功";
+  };
+  const graph = createCareerGraph(services);
+  const report = await graph.invoke({ resumeText, jobDescription });
+  const failed = await graph.invoke({ ...report, followupQuestion: "第一次追问" });
+  const retried = await graph.invoke({ ...failed, followupQuestion: "重新追问" });
+
+  assert.equal(attempts, 2);
+  assert.deepEqual(retried.nodeErrors, {});
+  assert.equal(retried.followupAnswer, "重试成功");
+  assert.deepEqual(retried.followupHistory, [
+    { question: "重新追问", answer: "重试成功" },
+  ]);
 });

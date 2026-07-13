@@ -8,7 +8,9 @@ import {
   Clipboard,
   FileSearch,
   LoaderCircle,
+  MessageCircle,
   RefreshCw,
+  Send,
   ShieldCheck,
   Sparkles,
   Target,
@@ -31,6 +33,7 @@ type CareerWorkspaceProps = {
   state: Partial<CareerState>;
   isLoading: boolean;
   onAnalyze: (input: CareerInput) => void | Promise<void>;
+  onFollowup: (question: string) => void | Promise<void>;
 };
 
 const progressSteps = [
@@ -49,20 +52,30 @@ const levelStyle: Record<MatchLevel, { label: string; className: string }> = {
 };
 
 function CopyButton({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
+  const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
   return (
-    <button
-      type="button"
-      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
-      onClick={async () => {
-        await navigator.clipboard?.writeText(text);
-        setCopied(true);
-        window.setTimeout(() => setCopied(false), 1200);
-      }}
-    >
-      {copied ? <Check className="size-3.5" /> : <Clipboard className="size-3.5" />}
-      {copied ? "已复制" : "复制"}
-    </button>
+    <span className="flex flex-col items-end gap-1">
+      <button
+        type="button"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
+        onClick={async () => {
+          try {
+            if (!navigator.clipboard) throw new Error("Clipboard unavailable");
+            await navigator.clipboard.writeText(text);
+            setStatus("copied");
+            window.setTimeout(() => setStatus("idle"), 1200);
+          } catch {
+            setStatus("failed");
+          }
+        }}
+      >
+        {status === "copied" ? <Check className="size-3.5" /> : <Clipboard className="size-3.5" />}
+        {status === "copied" ? "已复制" : "复制"}
+      </button>
+      {status === "failed" && (
+        <span aria-live="polite" className="text-[11px] text-rose-600">复制失败，请手动选择文本复制</span>
+      )}
+    </span>
   );
 }
 
@@ -281,7 +294,73 @@ function ActionResults({ state }: { state: Partial<CareerState> }) {
   );
 }
 
-export function CareerWorkspace({ state, isLoading, onAnalyze }: CareerWorkspaceProps) {
+function FollowupChat({
+  history = [],
+  error,
+  isLoading,
+  onSubmit,
+}: {
+  history?: { question: string; answer: string }[];
+  error?: string;
+  isLoading: boolean;
+  onSubmit: (question: string) => void | Promise<void>;
+}) {
+  const [question, setQuestion] = useState("");
+  const submit = () => {
+    const normalized = question.trim();
+    if (!normalized || isLoading) return;
+    onSubmit(normalized);
+    setQuestion("");
+  };
+
+  return (
+    <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_18px_55px_-35px_rgba(15,23,42,0.35)]">
+      <div className="flex items-center gap-2">
+        <MessageCircle className="size-5 text-indigo-600" />
+        <div>
+          <p className="font-bold text-slate-950">继续追问当前报告</p>
+          <p className="text-xs text-slate-500">回答只使用本线程的岗位、证据和分析结果</p>
+        </div>
+      </div>
+
+      {history.length > 0 && (
+        <div className="mt-4 max-h-80 space-y-3 overflow-y-auto rounded-2xl bg-slate-50 p-4">
+          {history.map((turn, index) => (
+            <div key={`${turn.question}-${index}`} className="space-y-2">
+              <p className="ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-indigo-600 px-4 py-2.5 text-sm text-white">{turn.question}</p>
+              <p className="max-w-[92%] rounded-2xl rounded-bl-md border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-700">{turn.answer}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {error && <p className="mt-3 text-xs text-rose-600">追问失败（followup_assistant）：{error}</p>}
+      <div className="mt-4 flex gap-2">
+        <input
+          aria-label="追问当前报告"
+          value={question}
+          onChange={(event) => setQuestion(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") submit();
+          }}
+          placeholder="例如：如何用 STAR 法回答第 2 道面试题？"
+          className="min-w-0 flex-1 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition focus:border-indigo-400 focus:bg-white focus:ring-4 focus:ring-indigo-100"
+        />
+        <button
+          type="button"
+          aria-label="发送追问"
+          disabled={!question.trim() || isLoading}
+          onClick={submit}
+          className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-slate-950 text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {isLoading ? <LoaderCircle className="size-5 animate-spin" /> : <Send className="size-5" />}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+export function CareerWorkspace({ state, isLoading, onAnalyze, onFollowup }: CareerWorkspaceProps) {
   const [input, setInput] = useState<CareerInput>({ resumeText: "", jobDescription: "" });
   const [errors, setErrors] = useState<CareerInputErrors>({});
   const hasResults = state.reportStatus === "complete" && state.scoreBreakdown;
@@ -318,7 +397,20 @@ export function CareerWorkspace({ state, isLoading, onAnalyze }: CareerWorkspace
             {state.reportStatus === "failed" && (
               <section className="rounded-3xl border border-rose-200 bg-rose-50 p-6">
                 <div className="flex items-center gap-2 font-bold text-rose-800"><RefreshCw className="size-5" />本次分析未完成</div>
-                <p className="mt-2 text-sm text-rose-700">{Object.values(state.nodeErrors ?? {})[0] ?? "请稍后重试，已保留你的输入。"}</p>
+                <div className="mt-3 space-y-2">
+                  {Object.entries(state.nodeErrors ?? {}).map(([node, message]) => (
+                    <p key={node} className="rounded-xl border border-rose-200 bg-white/60 px-3 py-2 text-sm text-rose-700">
+                      <span className="font-mono text-xs font-bold">{node}</span>：{message}
+                    </p>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={submit}
+                  className="mt-4 inline-flex items-center gap-2 rounded-xl bg-rose-700 px-4 py-2 text-sm font-bold text-white transition hover:bg-rose-800"
+                >
+                  <RefreshCw className="size-4" />重试失败节点
+                </button>
               </section>
             )}
             {!hasResults && !isLoading && state.reportStatus !== "failed" && (
@@ -337,6 +429,14 @@ export function CareerWorkspace({ state, isLoading, onAnalyze }: CareerWorkspace
             )}
             {hasResults && <MatchResults state={state} />}
             {hasResults && <ActionResults state={state} />}
+            {hasResults && (
+              <FollowupChat
+                history={state.followupHistory}
+                error={state.nodeErrors?.followup_assistant}
+                isLoading={isLoading}
+                onSubmit={onFollowup}
+              />
+            )}
             {hasResults && <div className="flex items-center justify-center gap-2 py-2 text-xs text-slate-400"><CheckCircle2 className="size-4 text-emerald-500" />分析完成 · 建议人工复核后再投递</div>}
           </div>
         </div>

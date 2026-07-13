@@ -14,6 +14,7 @@ export function createCareerGraph(services: CareerAnalysisServices) {
 
   return new StateGraph(CareerState)
     .addNode("reset_run", nodes.resetRun)
+    .addNode("reset_followup", nodes.resetFollowup)
     .addNode("validate_input", nodes.validateInput)
     .addNode("analyze_job", nodes.analyzeJob)
     .addNode("extract_resume_evidence", nodes.extractResumeEvidence)
@@ -22,12 +23,18 @@ export function createCareerGraph(services: CareerAnalysisServices) {
     .addNode("tailor_resume", nodes.tailorResume)
     .addNode("generate_interview_kit", nodes.generateInterviewKit)
     .addNode("finalize_report", nodes.finalizeReport)
+    .addNode("followup_assistant", nodes.answerFollowup)
     .addNode("analysis_start", nodes.passThrough)
     .addNode("analysis_gate", nodes.passThrough)
     .addNode("generation_start", nodes.passThrough)
     .addNode("generation_gate", nodes.passThrough)
     .addNode("mark_failed", nodes.markFailed)
-    .addEdge(START, "reset_run")
+    .addConditionalEdges(START, (state) =>
+      state.reportStatus === "complete" && state.followupQuestion?.trim()
+        ? "reset_followup"
+        : "reset_run",
+    )
+    .addEdge("reset_followup", "followup_assistant")
     .addEdge("reset_run", "validate_input")
     .addConditionalEdges("validate_input", (state) =>
       routeOnErrors(state, "analysis_start"),
@@ -53,6 +60,7 @@ export function createCareerGraph(services: CareerAnalysisServices) {
     .addConditionalEdges("finalize_report", (state) =>
       routeOnErrors(state, END),
     )
+    .addEdge("followup_assistant", END)
     .addEdge("mark_failed", END)
     .compile();
 }

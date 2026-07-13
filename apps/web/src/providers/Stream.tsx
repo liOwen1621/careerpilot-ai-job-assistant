@@ -3,7 +3,13 @@
 import { useStream } from "@langchain/langgraph-sdk/react";
 import { type Message } from "@langchain/langgraph-sdk";
 import type { UIMessage } from "@langchain/langgraph-sdk/react-ui";
-import React, { createContext, type ReactNode, useContext, useEffect } from "react";
+import React, {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 import { toast } from "sonner";
 
 import type { CareerState } from "@/lib/career/types";
@@ -40,10 +46,12 @@ export function StreamProvider({ children }: { children: ReactNode }) {
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || DEFAULT_API_URL;
   const assistantId =
     process.env.NEXT_PUBLIC_ASSISTANT_ID || DEFAULT_ASSISTANT_ID;
+  const [threadId, setThreadId] = useState<string | null>(null);
   const stream = useTypedStream({
     apiUrl,
     assistantId,
-    threadId: null,
+    threadId,
+    onThreadId: setThreadId,
   });
 
   useEffect(() => {

@@ -60,6 +60,7 @@ test("DeepSeek career services produce all structured analysis artifacts", async
         evidenceIds: ["ev-1"],
       })),
     }),
+    JSON.stringify({ answer: "先说明图状态，再解释并行节点与失败恢复。" }),
   ];
   const client: JsonCompletionClient = {
     async completeJson(messages) {
@@ -84,12 +85,26 @@ test("DeepSeek career services produce all structured analysis artifacts", async
     candidate,
     requirementMatches,
   );
+  const followupAnswer = await services.answerFollowup(
+    {
+      jobProfile: job,
+      candidateProfile: candidate,
+      requirementMatches,
+      scoreBreakdown: { total: 100, items: [] },
+      resumeRewrites,
+      interviewQuestions,
+      reportSummary: "综合匹配度 100 分",
+    },
+    "如何介绍这个项目？",
+    [],
+  );
 
   assert.equal(job.requirements.length, 1);
   assert.equal(candidate.evidence[0]?.sourceQuote.includes("LangGraph"), true);
   assert.equal(requirementMatches[0]?.level, "strong");
   assert.equal(resumeRewrites.length, 1);
   assert.equal(interviewQuestions.length, 6);
+  assert.match(followupAnswer, /并行节点/);
   assert.equal(prompts.every((prompt) => prompt.includes("JSON")), true);
 });
 

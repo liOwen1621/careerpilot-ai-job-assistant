@@ -18,12 +18,15 @@ import {
   type JsonCompletionClient,
 } from "../llm/structured-output.js";
 import {
+  followupPrompt,
   interviewKitPrompt,
   jobAnalysisPrompt,
   requirementMappingPrompt,
   resumeEvidencePrompt,
   resumeTailoringPrompt,
 } from "./prompts.js";
+import type { ScoreBreakdown } from "../domain/score.js";
+import type { FollowupTurn } from "./state.js";
 
 const BaseMatchOutputSchema = z.object({
   matches: z.array(RequirementMatchSchema),
@@ -34,6 +37,17 @@ const BaseRewriteOutputSchema = z.object({
 const BaseInterviewOutputSchema = z.object({
   questions: z.array(InterviewQuestionSchema).length(6),
 });
+const FollowupOutputSchema = z.object({ answer: z.string().min(1) });
+
+export type FollowupReportContext = {
+  jobProfile: JobProfile;
+  candidateProfile: CandidateProfile;
+  requirementMatches: RequirementMatch[];
+  scoreBreakdown: ScoreBreakdown;
+  resumeRewrites: ResumeRewrite[];
+  interviewQuestions: InterviewQuestion[];
+  reportSummary: string;
+};
 
 function addDuplicateIssues(
   ids: string[],
@@ -173,6 +187,11 @@ export type CareerAnalysisServices = {
     candidateProfile: CandidateProfile,
     matches: RequirementMatch[],
   ): Promise<InterviewQuestion[]>;
+  answerFollowup(
+    context: FollowupReportContext,
+    question: string,
+    history: FollowupTurn[],
+  ): Promise<string>;
 };
 
 function userMessage(content: string): ChatMessage[] {
@@ -231,6 +250,15 @@ export function createDeepSeekCareerServices(
         ),
       });
       return output.questions;
+    },
+    async answerFollowup(context, question, history) {
+      const output = await invokeStructured({
+        client,
+        schema: FollowupOutputSchema,
+        nodeName: "followup_assistant",
+        messages: userMessage(followupPrompt(context, question, history)),
+      });
+      return output.answer;
     },
   };
 }

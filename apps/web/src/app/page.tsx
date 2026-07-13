@@ -11,7 +11,11 @@ function CareerPilotPage(): React.ReactNode {
   const stream = useStreamContext();
 
   const handleAnalyze = (input: CareerInput) => {
-    stream.submit(input, { streamMode: ["values"] });
+    stream.submit({ ...input, followupQuestion: "" }, { streamMode: ["values"] });
+  };
+
+  const handleFollowup = (question: string) => {
+    stream.submit({ followupQuestion: question }, { streamMode: ["values"] });
   };
 
   return (
@@ -19,6 +23,7 @@ function CareerPilotPage(): React.ReactNode {
       state={stream.values as Partial<CareerState>}
       isLoading={stream.isLoading}
       onAnalyze={handleAnalyze}
+      onFollowup={handleFollowup}
     />
   );
 }
