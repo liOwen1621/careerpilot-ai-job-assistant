@@ -1,20 +1,35 @@
 "use client";
 
-import { Thread } from "@/components/thread";
+import { CareerWorkspace } from "@/components/career/workspace";
 import { StreamProvider } from "@/providers/Stream";
-import { ThreadProvider } from "@/providers/Thread";
+import { useStreamContext } from "@/providers/Stream";
 import { Toaster } from "@/components/ui/sonner";
+import type { CareerInput, CareerState } from "@/lib/career/types";
 import React from "react";
 
-export default function DemoPage(): React.ReactNode {
+function CareerPilotPage(): React.ReactNode {
+  const stream = useStreamContext();
+
+  const handleAnalyze = (input: CareerInput) => {
+    stream.submit(input, { streamMode: ["values"] });
+  };
+
+  return (
+    <CareerWorkspace
+      state={stream.values as Partial<CareerState>}
+      isLoading={stream.isLoading}
+      onAnalyze={handleAnalyze}
+    />
+  );
+}
+
+export default function HomePage(): React.ReactNode {
   return (
     <React.Suspense fallback={<div>Loading (layout)...</div>}>
       <Toaster />
-      <ThreadProvider>
-        <StreamProvider>
-          <Thread />
-        </StreamProvider>
-      </ThreadProvider>
+      <StreamProvider>
+        <CareerPilotPage />
+      </StreamProvider>
     </React.Suspense>
   );
 }
