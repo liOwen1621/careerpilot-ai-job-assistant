@@ -45,6 +45,13 @@ async function captureFailure(
 
 export function createCareerNodes(services: CareerAnalysisServices) {
   return {
+    resetRun(): CareerStateUpdate {
+      return {
+        completedNodes: null,
+        nodeErrors: null,
+        reportStatus: "idle",
+      };
+    },
     validateInput(state: CareerStateType): Promise<CareerStateUpdate> {
       return captureFailure("validate_input", () => {
         const normalized = normalizeCareerInput({

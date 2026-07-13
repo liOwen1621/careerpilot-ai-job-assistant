@@ -13,6 +13,7 @@ export function createCareerGraph(services: CareerAnalysisServices) {
     Object.keys(state.nodeErrors).length > 0 ? "mark_failed" : next;
 
   return new StateGraph(CareerState)
+    .addNode("reset_run", nodes.resetRun)
     .addNode("validate_input", nodes.validateInput)
     .addNode("analyze_job", nodes.analyzeJob)
     .addNode("extract_resume_evidence", nodes.extractResumeEvidence)
@@ -26,7 +27,8 @@ export function createCareerGraph(services: CareerAnalysisServices) {
     .addNode("generation_start", nodes.passThrough)
     .addNode("generation_gate", nodes.passThrough)
     .addNode("mark_failed", nodes.markFailed)
-    .addEdge(START, "validate_input")
+    .addEdge(START, "reset_run")
+    .addEdge("reset_run", "validate_input")
     .addConditionalEdges("validate_input", (state) =>
       routeOnErrors(state, "analysis_start"),
     )

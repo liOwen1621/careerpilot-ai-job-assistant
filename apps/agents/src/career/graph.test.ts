@@ -187,3 +187,22 @@ test("Career graph exposes completed node names for the progress UI", async () =
     "finalize_report",
   ]));
 });
+
+test("Career graph clears prior errors and progress before a successful retry", async () => {
+  const graph = createCareerGraph(createServices([]));
+  const failed = await graph.invoke({
+    resumeText: "太短",
+    jobDescription: "也太短",
+  });
+
+  const retried = await graph.invoke({
+    resumeText,
+    jobDescription,
+    nodeErrors: failed.nodeErrors,
+    completedNodes: failed.completedNodes,
+  });
+
+  assert.equal(retried.reportStatus, "complete");
+  assert.deepEqual(retried.nodeErrors, {});
+  assert.equal(retried.completedNodes.length, 8);
+});

@@ -25,12 +25,14 @@ export const CareerState = Annotation.Root({
     reducer: (_, update) => update,
     default: () => "idle",
   }),
-  completedNodes: Annotation<string[]>({
-    reducer: (current, update) => [...current, ...update],
+  completedNodes: Annotation<string[], string[] | null>({
+    reducer: (current, update) =>
+      update === null ? [] : [...current, ...update],
     default: () => [],
   }),
-  nodeErrors: Annotation<Record<string, string>>({
-    reducer: (current, update) => ({ ...current, ...update }),
+  nodeErrors: Annotation<Record<string, string>, Record<string, string> | null>({
+    reducer: (current, update) =>
+      update === null ? {} : { ...current, ...update },
     default: () => ({}),
   }),
 });
