@@ -84,13 +84,13 @@ CareerPilot 是面向中文求职者的 AI 岗位匹配与简历优化工作台�
 
 ### 4.2 DeepSeek 接入
 
-- 服务端通过 OpenAI 兼容客户端调用 `deepseek-chat`。
+- 服务端通过 OpenAI 兼容客户端调用 `deepseek-v4-flash`，并显式关闭思考模式以降低交互延迟。
 - Base URL 和模型名在服务端配置中集中定义。
 - `DEEPSEEK_API_KEY` 仅从服务端环境读取，不暴露给浏览器，也不写入仓库。
 - 默认低温度以提高结构化分析稳定性。
 - LLM 输出经 Zod 校验；失败后只重试一次，第二次失败进入明确的节点错误状态。
 
-具体 SDK 配置在实现前以 DeepSeek 和 LangChain 的官方文档为准。
+DeepSeek 官方将在 2026-07-24 停用旧的 `deepseek-chat` 别名，因此首版不依赖该兼容别名。具体 SDK 配置以 DeepSeek 和 LangChain 的官方文档为准。
 
 ## 5. LangGraph 工作流
 
@@ -212,4 +212,3 @@ README 包含：
 4. 线程内追问能引用当前报告。
 5. 自动化测试、lint、类型检查和生产构建通过。
 6. README、环境变量示例和截图齐全。
-
