@@ -1,0 +1,8 @@
+packages:
+  - apps/*
+overrides:
+  "@langchain/core": "^0.3.42"
+allowBuilds:
+  esbuild: true
+  sharp: true
+  unrs-resolver: true

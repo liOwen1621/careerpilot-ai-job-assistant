@@ -1,0 +1,8 @@
+{
+  "node_version": "20",
+  "dependencies": ["."],
+  "graphs": {
+    "career-pilot": "./apps/agents/src/career/index.ts:graph"
+  },
+  "env": ".env"
+}
