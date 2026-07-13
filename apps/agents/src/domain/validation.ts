@@ -18,6 +18,11 @@ export class CareerInputError extends Error {
   }
 }
 
+const RuntimeCareerInputSchema = z.object({
+  resumeText: z.string(),
+  jobDescription: z.string(),
+});
+
 function normalizeText(value: string): string {
   return value.replace(/\r\n?/g, "\n").trim();
 }
@@ -26,10 +31,22 @@ function isInvalidLength(value: string): boolean {
   return value.length < MIN_INPUT_CHARS || value.length > MAX_INPUT_CHARS;
 }
 
-export function normalizeCareerInput(input: CareerInput): CareerInput {
+export function normalizeCareerInput(input: unknown): CareerInput {
+  const parsed = RuntimeCareerInputSchema.safeParse(input);
+  if (!parsed.success) {
+    const fields = parsed.error.issues.flatMap((issue): CareerInputField[] => {
+      const field = issue.path[0];
+      if (field === "resumeText" || field === "jobDescription") {
+        return [field];
+      }
+      return ["resumeText", "jobDescription"];
+    });
+    throw new CareerInputError([...new Set(fields)]);
+  }
+
   const normalized = {
-    resumeText: normalizeText(input.resumeText),
-    jobDescription: normalizeText(input.jobDescription),
+    resumeText: normalizeText(parsed.data.resumeText),
+    jobDescription: normalizeText(parsed.data.jobDescription),
   };
   const fields = (Object.keys(normalized) as CareerInputField[]).filter(
     (field) => isInvalidLength(normalized[field]),
@@ -41,3 +58,4 @@ export function normalizeCareerInput(input: CareerInput): CareerInput {
 
   return normalized;
 }
+import { z } from "zod";

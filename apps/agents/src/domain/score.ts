@@ -71,6 +71,7 @@ export function calculateMatchScore(
     (total, requirement) => total + requirement.weight,
     0,
   );
+  let rawTotal = 0;
   const items = requirements.map((requirement): ScoreItem => {
     const currentMatch =
       matchByRequirement.get(requirement.id) ?? missingMatch(requirement.id);
@@ -85,18 +86,18 @@ export function calculateMatchScore(
 
     const normalizedWeight = (requirement.weight / totalWeight) * 100;
     const coefficient = MATCH_COEFFICIENTS[currentMatch.level];
+    const rawPoints = normalizedWeight * coefficient;
+    rawTotal += rawPoints;
     return {
       requirementId: requirement.id,
       level: currentMatch.level,
       normalizedWeight: round(normalizedWeight),
       coefficient,
-      points: round(normalizedWeight * coefficient),
+      points: round(rawPoints),
       evidenceIds: currentMatch.evidenceIds,
       explanation: currentMatch.explanation,
     };
   });
-  const rawTotal = items.reduce((total, item) => total + item.points, 0);
-
   return {
     total: Math.min(100, Math.max(0, Math.round(rawTotal))),
     items,

@@ -25,15 +25,136 @@ import {
   resumeTailoringPrompt,
 } from "./prompts.js";
 
-const MatchOutputSchema = z.object({
+const BaseMatchOutputSchema = z.object({
   matches: z.array(RequirementMatchSchema),
 });
-const RewriteOutputSchema = z.object({
+const BaseRewriteOutputSchema = z.object({
   rewrites: z.array(ResumeRewriteSchema).min(1),
 });
-const InterviewOutputSchema = z.object({
+const BaseInterviewOutputSchema = z.object({
   questions: z.array(InterviewQuestionSchema).length(6),
 });
+
+function addDuplicateIssues(
+  ids: string[],
+  pathPrefix: string,
+  context: z.RefinementCtx,
+): void {
+  const seen = new Set<string>();
+  ids.forEach((id, index) => {
+    if (seen.has(id)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [pathPrefix, index, "id"],
+        message: `Duplicate id: ${id}`,
+      });
+    }
+    seen.add(id);
+  });
+}
+
+const UniqueJobProfileSchema = JobProfileSchema.superRefine((profile, context) =>
+  addDuplicateIssues(
+    profile.requirements.map((requirement) => requirement.id),
+    "requirements",
+    context,
+  ),
+);
+
+function candidateProfileSchema(resumeText: string) {
+  return CandidateProfileSchema.superRefine((profile, context) => {
+    addDuplicateIssues(
+      profile.evidence.map((evidence) => evidence.id),
+      "evidence",
+      context,
+    );
+    profile.evidence.forEach((evidence, index) => {
+      if (!resumeText.includes(evidence.sourceQuote)) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["evidence", index, "sourceQuote"],
+          message: "sourceQuote must occur verbatim in the resume",
+        });
+      }
+    });
+  });
+}
+
+function matchOutputSchema(
+  jobProfile: JobProfile,
+  candidateProfile: CandidateProfile,
+) {
+  const requirementIds = new Set(
+    jobProfile.requirements.map((requirement) => requirement.id),
+  );
+  const evidenceIds = new Set(
+    candidateProfile.evidence.map((evidence) => evidence.id),
+  );
+  return BaseMatchOutputSchema.superRefine((output, context) => {
+    const matchIds = output.matches.map((match) => match.requirementId);
+    addDuplicateIssues(matchIds, "matches", context);
+    output.matches.forEach((match, index) => {
+      if (!requirementIds.has(match.requirementId)) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["matches", index, "requirementId"],
+          message: `Unknown requirement id: ${match.requirementId}`,
+        });
+      }
+      match.evidenceIds.forEach((evidenceId) => {
+        if (!evidenceIds.has(evidenceId)) {
+          context.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["matches", index, "evidenceIds"],
+            message: `Unknown evidence id: ${evidenceId}`,
+          });
+        }
+      });
+    });
+    requirementIds.forEach((requirementId) => {
+      if (!matchIds.includes(requirementId)) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["matches"],
+          message: `Missing requirement match: ${requirementId}`,
+        });
+      }
+    });
+  });
+}
+
+function rewriteOutputSchema(resumeText: string) {
+  return BaseRewriteOutputSchema.superRefine((output, context) => {
+    output.rewrites.forEach((rewrite, index) => {
+      if (!resumeText.includes(rewrite.original)) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["rewrites", index, "original"],
+          message: "original must occur verbatim in the resume",
+        });
+      }
+    });
+  });
+}
+
+function interviewOutputSchema(candidateProfile: CandidateProfile) {
+  const evidenceIds = new Set(
+    candidateProfile.evidence.map((evidence) => evidence.id),
+  );
+  return BaseInterviewOutputSchema.superRefine((output, context) => {
+    output.questions.forEach((question, index) => {
+      question.evidenceIds.forEach((evidenceId) => {
+        if (!evidenceIds.has(evidenceId)) {
+          context.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["questions", index, "evidenceIds"],
+            message: `Unknown evidence id: ${evidenceId}`,
+          });
+        }
+      });
+    });
+  });
+}
 
 export type CareerAnalysisServices = {
   analyzeJob(jobDescription: string): Promise<JobProfile>;
@@ -65,7 +186,7 @@ export function createDeepSeekCareerServices(
     async analyzeJob(jobDescription) {
       return invokeStructured({
         client,
-        schema: JobProfileSchema,
+        schema: UniqueJobProfileSchema,
         nodeName: "analyze_job",
         messages: userMessage(jobAnalysisPrompt(jobDescription)),
       });
@@ -73,7 +194,7 @@ export function createDeepSeekCareerServices(
     async extractResumeEvidence(resumeText) {
       return invokeStructured({
         client,
-        schema: CandidateProfileSchema,
+        schema: candidateProfileSchema(resumeText),
         nodeName: "extract_resume_evidence",
         messages: userMessage(resumeEvidencePrompt(resumeText)),
       });
@@ -81,7 +202,7 @@ export function createDeepSeekCareerServices(
     async mapRequirements(jobProfile, candidateProfile) {
       const output = await invokeStructured({
         client,
-        schema: MatchOutputSchema,
+        schema: matchOutputSchema(jobProfile, candidateProfile),
         nodeName: "map_requirements",
         messages: userMessage(
           requirementMappingPrompt(jobProfile, candidateProfile),
@@ -92,7 +213,7 @@ export function createDeepSeekCareerServices(
     async tailorResume(resumeText, jobProfile, matches) {
       const output = await invokeStructured({
         client,
-        schema: RewriteOutputSchema,
+        schema: rewriteOutputSchema(resumeText),
         nodeName: "tailor_resume",
         messages: userMessage(
           resumeTailoringPrompt(resumeText, jobProfile, matches),
@@ -103,7 +224,7 @@ export function createDeepSeekCareerServices(
     async generateInterviewKit(jobProfile, candidateProfile, matches) {
       const output = await invokeStructured({
         client,
-        schema: InterviewOutputSchema,
+        schema: interviewOutputSchema(candidateProfile),
         nodeName: "generate_interview_kit",
         messages: userMessage(
           interviewKitPrompt(jobProfile, candidateProfile, matches),

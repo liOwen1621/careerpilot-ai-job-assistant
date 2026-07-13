@@ -55,6 +55,7 @@ test("DeepSeekJsonClient requests JSON with thinking explicitly disabled", async
   assert.deepEqual(capturedRequest?.response_format, { type: "json_object" });
   assert.deepEqual(capturedRequest?.thinking, { type: "disabled" });
   assert.equal(capturedRequest?.stream, false);
+  assert.equal(capturedRequest?.max_tokens, 4096);
 });
 
 test("DeepSeekJsonClient maps transport errors without leaking secrets", async () => {

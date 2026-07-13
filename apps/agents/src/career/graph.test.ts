@@ -143,13 +143,17 @@ test("Career graph validates input before calling analysis services", async () =
   const trace: string[] = [];
   const graph = createCareerGraph(createServices(trace));
 
-  await assert.rejects(() =>
-    graph.invoke({ resumeText: "太短", jobDescription: "也太短" }),
-  );
+  const result = await graph.invoke({
+    resumeText: "太短",
+    jobDescription: "也太短",
+  });
+
   assert.deepEqual(trace, []);
+  assert.equal(result.reportStatus, "failed");
+  assert.match(result.nodeErrors?.validate_input ?? "", /足够的信息/);
 });
 
-test("Career graph does not produce a report when a parallel branch fails", async () => {
+test("Career graph exposes a failed parallel node without producing a report", async () => {
   const trace: string[] = [];
   const services = createServices(trace);
   services.extractResumeEvidence = async () => {
@@ -158,9 +162,13 @@ test("Career graph does not produce a report when a parallel branch fails", asyn
   };
   const graph = createCareerGraph(services);
 
-  await assert.rejects(() => graph.invoke({ resumeText, jobDescription }));
+  const result = await graph.invoke({ resumeText, jobDescription });
+
   assert.equal(trace.includes("mapping"), false);
   assert.equal(trace.includes("rewrite:start"), false);
+  assert.equal(result.reportStatus, "failed");
+  assert.equal(result.nodeErrors?.extract_resume_evidence.length > 0, true);
+  assert.equal(result.reportSummary, undefined);
 });
 
 test("Career graph exposes completed node names for the progress UI", async () => {

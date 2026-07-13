@@ -72,3 +72,29 @@ test("normalizeCareerInput accepts realistic resume and job text", () => {
   assert.equal(result.resumeText, validResume);
   assert.equal(result.jobDescription, validJobDescription);
 });
+
+test("normalizeCareerInput reports missing runtime fields as input errors", () => {
+  assert.throws(
+    () => normalizeCareerInput({ resumeText: validResume } as never),
+    (error: unknown) => {
+      assert.equal(error instanceof CareerInputError, true);
+      assert.deepEqual((error as CareerInputError).fields, ["jobDescription"]);
+      return true;
+    },
+  );
+});
+
+test("normalizeCareerInput reports non-string runtime fields as input errors", () => {
+  assert.throws(
+    () =>
+      normalizeCareerInput({
+        resumeText: 42,
+        jobDescription: validJobDescription,
+      } as never),
+    (error: unknown) => {
+      assert.equal(error instanceof CareerInputError, true);
+      assert.deepEqual((error as CareerInputError).fields, ["resumeText"]);
+      return true;
+    },
+  );
+});

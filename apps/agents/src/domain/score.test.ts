@@ -110,3 +110,14 @@ test("calculateMatchScore caps rounded totals inside the 0 to 100 range", () => 
   assert.equal(result.total, 100);
   assert.equal(result.items[0]?.points, 100);
 });
+
+test("calculateMatchScore rounds only after summing full-precision contributions", () => {
+  const requirements = Array.from({ length: 300 }, (_, index) =>
+    requirement(`req-${index}`, 1),
+  );
+  const matches = requirements.map((item) => match(item.id, "strong"));
+
+  const result = calculateMatchScore(requirements, matches);
+
+  assert.equal(result.total, 100);
+});

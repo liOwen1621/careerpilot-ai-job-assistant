@@ -9,7 +9,7 @@ import type {
 } from "../domain/schemas.js";
 import type { ScoreBreakdown } from "../domain/score.js";
 
-export type ReportStatus = "idle" | "running" | "complete";
+export type ReportStatus = "idle" | "running" | "complete" | "failed";
 
 export const CareerState = Annotation.Root({
   resumeText: Annotation<string>,
@@ -28,6 +28,10 @@ export const CareerState = Annotation.Root({
   completedNodes: Annotation<string[]>({
     reducer: (current, update) => [...current, ...update],
     default: () => [],
+  }),
+  nodeErrors: Annotation<Record<string, string>>({
+    reducer: (current, update) => ({ ...current, ...update }),
+    default: () => ({}),
   }),
 });
 

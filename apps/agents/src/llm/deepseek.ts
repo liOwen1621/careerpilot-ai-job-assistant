@@ -16,6 +16,7 @@ export type DeepSeekRequest = {
   messages: ChatMessage[];
   response_format: { type: "json_object" };
   thinking: { type: "disabled" };
+  max_tokens: number;
   stream: false;
 };
 
@@ -71,6 +72,7 @@ export class DeepSeekJsonClient implements JsonCompletionClient {
         messages,
         response_format: { type: "json_object" },
         thinking: { type: "disabled" },
+        max_tokens: 4096,
         stream: false,
       });
       return response.content;

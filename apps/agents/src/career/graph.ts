@@ -6,6 +6,11 @@ import { CareerState } from "./state.js";
 
 export function createCareerGraph(services: CareerAnalysisServices) {
   const nodes = createCareerNodes(services);
+  const routeOnErrors = (
+    state: typeof CareerState.State,
+    next: string,
+  ): string =>
+    Object.keys(state.nodeErrors).length > 0 ? "mark_failed" : next;
 
   return new StateGraph(CareerState)
     .addNode("validate_input", nodes.validateInput)
@@ -16,14 +21,36 @@ export function createCareerGraph(services: CareerAnalysisServices) {
     .addNode("tailor_resume", nodes.tailorResume)
     .addNode("generate_interview_kit", nodes.generateInterviewKit)
     .addNode("finalize_report", nodes.finalizeReport)
+    .addNode("analysis_start", nodes.passThrough)
+    .addNode("analysis_gate", nodes.passThrough)
+    .addNode("generation_start", nodes.passThrough)
+    .addNode("generation_gate", nodes.passThrough)
+    .addNode("mark_failed", nodes.markFailed)
     .addEdge(START, "validate_input")
-    .addEdge("validate_input", "analyze_job")
-    .addEdge("validate_input", "extract_resume_evidence")
-    .addEdge(["analyze_job", "extract_resume_evidence"], "map_requirements")
-    .addEdge("map_requirements", "calculate_match_score")
-    .addEdge("calculate_match_score", "tailor_resume")
-    .addEdge("calculate_match_score", "generate_interview_kit")
-    .addEdge(["tailor_resume", "generate_interview_kit"], "finalize_report")
-    .addEdge("finalize_report", END)
+    .addConditionalEdges("validate_input", (state) =>
+      routeOnErrors(state, "analysis_start"),
+    )
+    .addEdge("analysis_start", "analyze_job")
+    .addEdge("analysis_start", "extract_resume_evidence")
+    .addEdge(["analyze_job", "extract_resume_evidence"], "analysis_gate")
+    .addConditionalEdges("analysis_gate", (state) =>
+      routeOnErrors(state, "map_requirements"),
+    )
+    .addConditionalEdges("map_requirements", (state) =>
+      routeOnErrors(state, "calculate_match_score"),
+    )
+    .addConditionalEdges("calculate_match_score", (state) =>
+      routeOnErrors(state, "generation_start"),
+    )
+    .addEdge("generation_start", "tailor_resume")
+    .addEdge("generation_start", "generate_interview_kit")
+    .addEdge(["tailor_resume", "generate_interview_kit"], "generation_gate")
+    .addConditionalEdges("generation_gate", (state) =>
+      routeOnErrors(state, "finalize_report"),
+    )
+    .addConditionalEdges("finalize_report", (state) =>
+      routeOnErrors(state, END),
+    )
+    .addEdge("mark_failed", END)
     .compile();
 }
